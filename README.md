@@ -11,4 +11,4 @@ The B.O.T.A. indexes are local HTML files on this computer. A bookmark points to
 
 ## Repository status
 
-This repository is private. It is being set up and does not yet contain the game source or assets.
+This repository is public. It is being set up and does not yet contain the game source or assets.
