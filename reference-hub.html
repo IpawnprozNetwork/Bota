@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B.O.T.A. Reference Hub</title>
+<style>
+:root{color-scheme:dark;--panel:#14243a;--ink:#eaf6fa;--muted:#a9c0cb;--accent:#69dfd4}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:radial-gradient(circle at 85% 0,#28445a,#0c1524 42%);min-height:100vh}
+main{width:min(960px,calc(100% - 32px));margin:48px auto 72px}header{margin-bottom:28px}.eyebrow{color:var(--accent);letter-spacing:.18em;text-transform:uppercase;font-size:.76rem;font-weight:700}
+h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.05;margin:.4rem 0}h2{font-size:1.25rem;margin:0 0 .5rem}p{color:var(--muted)}a{color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.card,section{background:var(--panel);border:1px solid #32506a;border-radius:16px;padding:20px}
+.card{display:block;text-decoration:none;color:var(--ink)}.card:hover,.card:focus-visible{border-color:var(--accent)}.card span{display:block;color:var(--muted);font-size:.9rem}
+section{margin-top:20px}form{display:grid;grid-template-columns:1fr 2fr auto;gap:10px;align-items:end}label{display:grid;gap:5px;font-size:.9rem}
+input,button{font:inherit;border-radius:9px;padding:10px 12px;border:1px solid #557287}input{background:#0c1828;color:var(--ink);min-width:0}button{cursor:pointer;background:var(--accent);color:#072026;font-weight:700}
+button.secondary{background:transparent;color:var(--ink)}button:hover{filter:brightness(1.1)}:focus-visible{outline:3px solid #ffe28a;outline-offset:2px}
+ul{list-style:none;padding:0;margin:16px 0}li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #32506a}li a{flex:1;overflow-wrap:anywhere}li button{padding:6px 10px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.actions label{display:inline-block}.file{max-width:240px}.note{font-size:.9rem}#status{min-height:1.5em;color:#ffe28a}
+@media(max-width:600px){main{margin-top:28px}form{grid-template-columns:1fr}li{align-items:flex-start}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="eyebrow">B.O.T.A. / reference hub</div><h1>Keep the links close.</h1><p>A small offline-friendly starting point for the game and its references. Bookmark this page in the <strong>for game</strong> folder in Brave.</p></header>
+<div class="grid" aria-label="Public links">
+<a class="card" href="https://bota.com.ar/"><strong>B.O.T.A.</strong><span>Battle of the Ages project site</span></a>
+<a class="card" href="https://charlyteca.ar/"><strong>CharlyTeca</strong><span>Related project site</span></a>
+<a class="card" href="https://claude.com/contact-sales/claude-for-open-source"><strong>Claude for Open Source</strong><span>Program and application</span></a>
+</div>
+<section aria-labelledby="saved-title">
+<h2 id="saved-title">Your reference links</h2>
+<p>Keep web or local file links here. They stay in this browser on this device, not in the public repository. Export a backup before clearing browser data or moving devices.</p>
+<form id="link-form">
+<label>Name<input id="name" required maxlength="120" placeholder="e.g. Character index"></label>
+<label>URL<input id="url" required placeholder="https://... or file:///..."></label>
+<button type="submit">Add link</button>
+</form>
+<ul id="links" aria-label="Saved links"></ul>
+<div class="actions"><button id="export" class="secondary" type="button">Export backup</button><label>Import backup <input id="import" class="file" type="file" accept=".json,application/json"></label></div>
+<p class="note">Import replaces this list. A bookmark points to a file; it does not back up the file. Keep the HTML and exported JSON somewhere safe. Local file links may not open from a web-hosted copy.</p>
+<p id="status" role="status" aria-live="polite"></p>
+</section>
+</main>
+<script>
+const key = "bota-reference-hub-v1";
+const list = document.getElementById("links"), status = document.getElementById("status");
+const nameField = document.getElementById("name"), urlField = document.getElementById("url");
+let items = [];
+function normalize(entry) {
+    if (!entry || typeof entry.name !== "string" || typeof entry.url !== "string") return null;
+    const name = entry.name.trim(), raw = entry.url.trim();
+    if (!name || name.length > 120 || !raw || raw.length > 4096) return null;
+    try { const u = new URL(raw); if (!["http:", "https:", "file:"].includes(u.protocol) || u.username || u.password) return null; return {name, url: u.href}; } catch { return null; }
+}
+function validList(data) {
+    if (!Array.isArray(data) || data.length > 500) return null;
+    const result = data.map(normalize); return result.some(item => item === null) ? null : result;
+}
+function render() {
+    list.replaceChildren();
+    if (!items.length) { const empty = document.createElement("li"); empty.textContent = "No saved links yet."; list.append(empty); return; }
+    items.forEach((item, index) => {
+        const row = document.createElement("li"), link = document.createElement("a"), remove = document.createElement("button");
+        link.textContent = item.name; link.href = item.url; remove.type = "button"; remove.className = "secondary"; remove.textContent = "Remove"; remove.setAttribute("aria-label", "Remove " + item.name);
+        remove.addEventListener("click", () => { if (window.confirm("Remove " + item.name + "?")) save(items.filter((_, i) => i !== index), "Link removed."); });
+        row.append(link, remove); list.append(row);
+    });
+}
+function save(next, message) { try { localStorage.setItem(key, JSON.stringify(next)); items = next; render(); status.textContent = message; return true; } catch { status.textContent = "Could not save in this browser. Check storage settings."; return false; } }
+try { const raw = localStorage.getItem(key); if (raw !== null) { const loaded = validList(JSON.parse(raw)); if (loaded === null) throw new Error("Invalid data"); items = loaded; } } catch { status.textContent = "Could not read saved links. Import a backup if you have one."; }
+render();
+document.getElementById("link-form").addEventListener("submit", event => { event.preventDefault(); const item = normalize({name: nameField.value, url: urlField.value}); if (!item) { status.textContent = "Use a name and a complete http, https or file URL without credentials."; return; } if (items.length >= 500) { status.textContent = "The list is full (500 links)."; return; } if (save([...items, item], "Link saved on this device.")) event.target.reset(); });
+document.getElementById("export").addEventListener("click", () => { const blob = new Blob([JSON.stringify(items, null, 2)], {type: "application/json"}); const address = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = address; a.download = "bota-reference-links.json"; a.click(); setTimeout(() => URL.revokeObjectURL(address), 1000); status.textContent = "Save the backup if your browser prompts you. Keep it somewhere safe."; });
+document.getElementById("import").addEventListener("change", async event => { const file = event.target.files[0]; if (!file) return; try { if (file.size > 1024 * 1024) throw new Error("Too large"); const loaded = validList(JSON.parse(await file.text())); if (loaded === null) throw new Error("Invalid"); if (window.confirm("Replace the current list with " + loaded.length + " links from this backup?")) save(loaded, "Backup imported."); } catch { status.textContent = "Invalid backup. Choose a JSON export from this page (under 1 MB)."; } finally { event.target.value = ""; } });
+</script>
+</body>
+</html>
